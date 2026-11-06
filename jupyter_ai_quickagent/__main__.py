@@ -31,9 +31,15 @@ from .prompt_template import QUICKAGENT_SYSTEM_PROMPT_TEMPLATE
 
 def _get_model(model_id: str):
     """Build a ChatLiteLLM instance from a model string like 'anthropic/claude-sonnet-4-20250514'."""
-    from langchain_community.chat_models import ChatLiteLLM
+    from langchain_litellm import ChatLiteLLM
 
-    return ChatLiteLLM(model=model_id, streaming=True)
+    # litellm's completion() unconditionally imports its MCP gateway handler
+    # whenever tools are bound, which fails on mcp<2.2 (installed here is 1.x)
+    # with "cannot import name 'CacheableResult' from 'mcp.types'". Skip that
+    # handler since QuickAgent doesn't use litellm's MCP gateway.
+    return ChatLiteLLM(
+        model=model_id, streaming=True, model_kwargs={"_skip_mcp_handler": True}
+    )
 
 
 def _resolve_model(args_model: str | None) -> str:
@@ -291,8 +297,8 @@ def _make_web_fetch_tool():
 def _get_search_tool(name: str):
     try:
         if name == "tavily_search":
-            from langchain_community.tools.tavily_search import TavilySearchResults
-            return TavilySearchResults(max_results=5)
+            from langchain_tavily import TavilySearch
+            return TavilySearch(max_results=5)
         elif name == "duckduckgo_search":
             from langchain_community.tools import DuckDuckGoSearchResults
             return DuckDuckGoSearchResults()

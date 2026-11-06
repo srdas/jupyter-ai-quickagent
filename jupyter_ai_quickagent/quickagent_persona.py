@@ -726,7 +726,15 @@ class QuickAgentPersona(BasePersona):
                 "Please set one in Settings > AI Settings first."
             )
 
-        model_args = cm.chat_model_args
+        model_args = dict(cm.chat_model_args)
+        # litellm's completion() unconditionally imports its MCP gateway handler
+        # whenever tools are bound, which fails on mcp<2.2 (installed here is 1.x)
+        # with "cannot import name 'CacheableResult' from 'mcp.types'". Skip that
+        # handler since QuickAgent doesn't use litellm's MCP gateway.
+        model_args["model_kwargs"] = {
+            **model_args.get("model_kwargs", {}),
+            "_skip_mcp_handler": True,
+        }
         return ChatLiteLLM(**model_args, model=model_id, streaming=True)
 
     # ---- Agent execution ----
@@ -971,10 +979,8 @@ class QuickAgentPersona(BasePersona):
         """Get a search tool by name, returning None if unavailable."""
         try:
             if name == "tavily_search":
-                from langchain_community.tools.tavily_search import (
-                    TavilySearchResults,
-                )
-                return TavilySearchResults(max_results=5)
+                from langchain_tavily import TavilySearch
+                return TavilySearch(max_results=5)
             elif name == "duckduckgo_search":
                 from langchain_community.tools import DuckDuckGoSearchResults
                 return DuckDuckGoSearchResults()

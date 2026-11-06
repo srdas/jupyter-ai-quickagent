@@ -224,9 +224,9 @@ pip install deepagents jupyter_ai_jupyternaut
 
 ### Search tool not initializing
 - **DuckDuckGo:** Requires the `ddgs` package (installed automatically with `jupyter_ai_quickagent`).
-- **Tavily:** Requires `tavily-python` and a `TAVILY_API_KEY` environment variable. Install with:
+- **Tavily:** Requires `langchain-tavily` and a `TAVILY_API_KEY` environment variable. Install with:
   ```bash
-  pip install tavily-python
+  pip install langchain-tavily
   ```
 - **Wikipedia / arXiv / PubMed:** Require their respective `langchain_community` extras. Install with:
   ```bash

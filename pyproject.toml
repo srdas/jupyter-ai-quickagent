@@ -27,13 +27,14 @@ dependencies = [
     "deepagents>=0.5.0a4",
     "langchain>=1.0.0",
     "langchain-community>=0.3.0",
+    "langchain-litellm>=0.1.0",
     "pydantic>=2.10.0,<3",
     "ddgs>=8.0.0",
 ]
 
 [project.optional-dependencies]
 search = [
-    "tavily-python>=0.5.0",
+    "langchain-tavily>=0.1.0",
 ]
 test = [
     "coverage",
