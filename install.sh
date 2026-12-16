@@ -66,8 +66,10 @@ export GIT_CONFIG_VALUE_1="https://github.com/"
 # ── Clone ────────────────────────────────────────────────────────────
 echo ""
 echo "Cloning ${REPO_ORG}/${REPO_NAME} into ${TARGET_DIR}/ ..."
+# Use the plain URL: the insteadOf rewrite above injects credentials at
+# runtime, so the password is NOT persisted in .git/config.
 git clone --recurse-submodules \
-  "${AUTH_URL}/${REPO_ORG}/${REPO_NAME}.git" \
+  "https://github.com/${REPO_ORG}/${REPO_NAME}.git" \
   "$TARGET_DIR"
 
 cd "$TARGET_DIR"
@@ -96,6 +98,25 @@ echo ""
 echo "Pulling latest changes on all submodules ..."
 just mainline all
 
+# ── Adapt workspace to the jupyter-ai monorepo layout ────────────────
+# jupyter-ai's main branch is now a monorepo: its root is a non-package
+# (`jupyter_ai_root`) and the real packages live in jupyter-ai/python/*
+# (jupyter_ai, jupyter-ai-core). Point the uv workspace at them, otherwise
+# `uv sync` fails with "`jupyter-ai` ... is not a workspace member".
+if [[ -d jupyter-ai/python/jupyter-ai ]] && ! grep -q '"jupyter-ai/python/\*"' pyproject.toml; then
+  echo "Patching pyproject.toml for the jupyter-ai monorepo layout ..."
+  sed -i.bak \
+    -e 's#^members = \["jupyter\*/", "jupyter-chat/python/\*"\]#members = ["jupyter*/", "jupyter-chat/python/*", "jupyter-ai/python/*"]#' \
+    -e 's#^exclude = \["jupyter_ai_devrepo.egg\*", "jupyter-chat"\]#exclude = ["jupyter_ai_devrepo.egg*", "jupyter-chat", "jupyter-ai"]#' \
+    -e 's#^jupyter_ai = { workspace = true }$#jupyter_ai = { workspace = true }\
+jupyter_ai_core = { workspace = true }#' \
+    pyproject.toml && rm -f pyproject.toml.bak
+  if ! grep -q '"jupyter-ai/python/\*"' pyproject.toml; then
+    echo "Error: failed to patch pyproject.toml workspace members; please edit it manually." >&2
+    exit 1
+  fi
+fi
+
 # ── Install with optional submodules──────────────────────────────
 just sync-all --refresh
 
@@ -104,7 +125,17 @@ echo ""
 echo "Building frontend assets and enabling extensions (this may take a while) ..."
 export VIRTUAL_ENV="$PWD/.venv"
 export PATH="$PWD/.venv/bin:$PATH"
-just build-all
+# The frontend build queries the GitHub API and can time out transiently;
+# retry a couple of times before giving up.
+for attempt in 1 2 3; do
+  if just build-all; then break; fi
+  if [[ $attempt -eq 3 ]]; then
+    echo "Error: 'just build-all' failed after 3 attempts." >&2
+    exit 1
+  fi
+  echo "build-all failed (attempt ${attempt}); retrying in 10s ..."
+  sleep 10
+done
 just enable-extensions
 
 # ── AI Persona Installation ──────────────────────────────────────────
